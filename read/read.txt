@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Schola da Mente - Jogo da Memória</title>
+    <style>
+        /* * =========================================
+         * CSS - ESTILOS E DESIGN VISUAL
+         * =========================================
+         */
+
+        :root {
+            --bg-dark: #0f172a;       /* Azul profundo elegante */
+            --bg-panel: #1e293b;      /* Painéis */
+            --accent-gold: #fbbf24;   /* Dourado Neon */
+            --accent-cyan: #22d3ee;   /* Ciano Neon */
+            --accent-green: #4ade80;  /* Verde Neon (Sucesso) */
+            --accent-pink: #f472b6;   /* Rosa Neon */
+            --text-main: #f8fafc;     /* Texto claro */
+            --card-back: linear-gradient(135deg, #334155 0%, #1e293b 100%);
+            --font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            
+            /* Efeitos de Brilho */
+            --glow-gold: 0 0 15px rgba(251, 191, 36, 0.6);
+            --glow-green: 0 0 20px rgba(74, 222, 128, 0.8);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none; /* Impede seleção de texto ao tocar muito rápido */
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: var(--font-family);
+            background-color: var(--bg-dark);
+            background-image: radial-gradient(circle at 50% 50%, #1e293b 0%, #0f172a 90%);
+            color: var(--text-main);
+            height: 100vh; /* Ocupa 100% da altura da tela */
+            display: flex;
+            flex-direction: column;
+            overflow: hidden; /* CRÍTICO: Impede barra de rolagem global */
+        }
+
+        /* TIPOGRAFIA GRANDE PARA IDOSOS */
+        h1 { font-size: 2.2rem; margin: 10px 0; text-shadow: var(--glow-gold); color: var(--accent-gold); text-align: center; }
+        h2 { font-size: 1.6rem; margin: 5px 0; color: var(--accent-cyan); text-align: center; font-weight: normal; }
+        p { font-size: 1.3rem; line-height: 1.5; text-align: center; margin: 15px 0; }
+        label { font-size: 1.4rem; margin-bottom: 8px; display: block; color: var(--accent-cyan); }
+
+        /* BOTÕES GRANDES E VISÍVEIS */
+        button {
+            background: linear-gradient(to bottom, #3b82f6, #1d4ed8);
+            color: white;
+            border: 2px solid #60a5fa;
+            padding: 12px 10px;
+            font-size: 1.2rem;
+            border-radius: 12px;
+            cursor: pointer;
+            margin: 5px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.4);
+            text-transform: uppercase;
+            font-weight: bold;
+            transition: transform 0.1s;
+        }
+        
+        button:active { transform: scale(0.96); }
+        
+        button.gold-btn {
+            background: linear-gradient(to bottom, #f59e0b, #d97706);
+            border-color: #fbbf24;
+            padding: 18px 40px;
+            font-size: 1.4rem;
+            box-shadow: 0 0 15px rgba(251, 191, 36, 0.4);
+        }
+
+        button.secondary {
+            background: linear-gradient(to bottom, #475569, #334155);
+            border-color: #94a3b8;
+        }
+
+        /* INPUTS E SELECTS - CONTRASTE E TAMANHO */
+        input, select {
+            width: 90%;
+            max-width: 500px;
+            padding: 15px;
+            font-size: 1.4rem;
+            border-radius: 10px;
+            border: 2px solid var(--accent-cyan);
+            background-color: rgba(255,255,255,0.1);
+            color: white;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        select option { background-color: var(--bg-dark); color: white; }
+
+        /* TELAS (SISTEMA DE NAVEGAÇÃO) */
+        .screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0; left: 0;
+            z-index: 10;
+            background-color: var(--bg-dark);
+            padding: 20px;
+        }
+        .screen.active { display: flex; animation: fadeIn 0.5s ease; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* === LAYOUT DA TELA DO JOGO (FLEXBOX PARA CABER SEM SCROLL) === */
+        #game-screen {
+            padding: 0;
+            justify-content: space-between; /* Espalha topo, meio e rodapé */
+        }
+
+        /* TOPO: Informações */
+        .game-header {
+            flex: 0 0 auto; /* Altura automática */
+            width: 100%;
+            background: rgba(15, 23, 42, 0.95);
+            padding: 10px 20px;
+            border-bottom: 2px solid var(--accent-gold);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 20;
+        }
+        .header-left { text-align: left; }
+        .header-right { text-align: right; font-size: 1.3rem; color: var(--accent-green); }
+        .player-name { color: var(--accent-gold); font-size: 1.4rem; font-weight: bold; }
+        .theme-display { color: var(--accent-cyan); font-size: 1.1rem; }
+
+        /* ÁREA DE MENSAGENS MOTIVACIONAIS */
+        .motivational-bar {
+            flex: 0 0 auto;
+            width: 100%;
+            text-align: center;
+            padding: 5px;
+            color: var(--accent-pink);
+            font-style: italic;
+            font-size: 1.1rem;
+            background: rgba(255,255,255,0.03);
+        }
+
+        /* ÁREA CENTRAL DO TABULEIRO (EXPANDE PARA OCUPAR O ESPAÇO) */
+        .board-container {
+            flex: 1 1 auto; /* Cresce e encolhe conforme necessário */
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+            overflow: hidden; /* Garante SEM SCROLL */
+        }
+
+        .game-board {
+            display: grid;
+            /* Grid configurado dinamicamente via JS */
+            gap: 10px;
+            justify-content: center;
+            align-content: center;
+        }
+
+        /* === CARTAS === */
+        .card {
+            background-color: transparent;
+            perspective: 1000px;
+            cursor: pointer;
+            position: relative;
+            /* Tamanho definido via JS */
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+
+        .card.flipped .card-inner { transform: rotateY(180deg); }
+
+        /* FRENTE E VERSO */
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #64748b;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        .card-back {
+            background: var(--card-back);
+            color: var(--accent-gold);
+            font-size: 2rem;
+            font-weight: bold;
+        }
+        .card-back::after { content: '?'; opacity: 0.3; font-family: serif; font-size: 150%; }
+
+        .card-front {
+            background-color: #f1f5f9; /* Fundo claro para contraste da figura */
+            color: #0f172a;
+            transform: rotateY(180deg);
+            border: 2px solid var(--accent-gold);
+            /* Font-size definido dinamicamente via JS para ser GRANDE */
+        }
+
+        /* === ESTILO DO PAR ENCONTRADO (CRÍTICO: ANEL NEON) === */
+        .card.matched .card-inner {
+            transform: rotateY(180deg); /* Garante que fique virada */
+        }
+
+        .card.matched .card-front {
+            background-color: #dcfce7; /* Fundo levemente verde */
+            border-color: var(--accent-green); /* Borda da cor do sucesso */
+            border-width: 4px; /* Borda grossa */
+            /* O ANEL BRILHANTE */
+            box-shadow: 
+                0 0 15px var(--accent-green), 
+                inset 0 0 15px var(--accent-green);
+            animation: pulseRing 2s infinite;
+        }
+
+        /* Animação de pulso suave no anel */
+        @keyframes pulseRing {
+            0% { box-shadow: 0 0 15px var(--accent-green), inset 0 0 15px var(--accent-green); }
+            50% { box-shadow: 0 0 25px var(--accent-green), inset 0 0 25px var(--accent-green); }
+            100% { box-shadow: 0 0 15px var(--accent-green), inset 0 0 15px var(--accent-green); }
+        }
+
+        /* RODAPÉ: Botões e Controles */
+        .bottom-controls {
+            flex: 0 0 auto;
+            width: 100%;
+            background: rgba(15, 23, 42, 0.95);
+            border-top: 1px solid #334155;
+            padding: 10px;
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            z-index: 30;
+        }
+        .bottom-controls button {
+            flex: 1;
+            margin: 0;
+            font-size: 1rem;
+            padding: 12px 5px;
+            white-space: nowrap;
+        }
+
+        /* TOAST (MENSAGEM FLUTUANTE) */
+        #toast {
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.95);
+            color: var(--accent-gold);
+            border: 2px solid var(--accent-gold);
+            padding: 25px 40px;
+            border-radius: 20px;
+            font-size: 1.6rem;
+            text-align: center;
+            z-index: 100;
+            display: none;
+            box-shadow: 0 0 50px rgba(0,0,0,0.8);
+        }
+
+        /* RESPONSIVIDADE EM TELAS PEQUENAS */
+        @media (max-width: 600px) {
+            h1 { font-size: 1.6rem; }
+            h2 { font-size: 1.3rem; }
+            .game-header { padding: 8px 10px; }
+            .player-name { font-size: 1.2rem; }
+            .header-right { font-size: 1.1rem; }
+            .bottom-controls button { font-size: 0.85rem; padding: 10px 2px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- MENSAGEM FLUTUANTE -->
+    <div id="toast">Mensagem Aqui</div>
+
+    <!-- TELA 1: BOAS-VINDAS -->
+    <div id="screen-welcome" class="screen active">
+        <h1>Schola da Mente</h1>
+        <h2>Jogo da Memória</h2>
+        <p>Centro de treinamento da mente<br>Simples, divertido e fácil de jogar.</p>
+        
+        <div style="text-align: center; width: 100%;">
+            <label for="input-name">Digite seu nome:</label>
+            <input type="text" id="input-name" placeholder="Seu nome aqui...">
+        </div>
+
+        <button class="gold-btn" onclick="GameApp.goToSelection()" aria-label="Continuar para seleção">Continuar</button>
+    </div>
+
+    <!-- TELA 2: SELEÇÃO DE NÍVEL E TEMA -->
+    <div id="screen-selection" class="screen">
+        <h1 id="txt-greeting">Olá!</h1>
+        <p>Vamos treinar sua memória?</p>
+
+        <label for="select-level">Nível de Dificuldade:</label>
+        <select id="select-level">
+            <option value="iniciante">Iniciante (12 cartas - Grade Maior)</option>
+            <option value="medio">Médio (20 cartas - Desafio Moderado)</option>
+            <option value="avancado">Avançado (30 cartas - Mais Pares)</option>
+        </select>
+
+        <label for="select-theme">Tema do Passatempo:</label>
+        <select id="select-theme">
+            <!-- Preenchido via JS -->
+        </select>
+
+        <div style="margin-top: 20px; text-align: center;">
+            <button class="gold-btn" onclick="GameApp.startGame()" aria-label="Começar o Jogo">Começar Jogo</button>
+        </div>
+    </div>
+
+    <!-- TELA 3: O JOGO -->
+    <div id="game-screen" class="screen">
+        <!-- Cabeçalho -->
+        <div class="game-header">
+            <div class="header-left">
+                <div class="player-name" id="display-name">Jogador</div>
+                <div class="theme-display" id="display-theme">Tema: Frutas</div>
+            </div>
+            <div class="header-right">
+                <div style="color:var(--accent-gold);">🟡 <span id="display-coins">0</span></div>
+                <div style="font-size: 0.9em; margin-top:4px;">Tentativas: <span id="display-attempts">0</span></div>
+            </div>
+        </div>
+
+        <!-- Barra Motivacional -->
+        <div class="motivational-bar" id="txt-motivational">
+            Treinar a mente é saúde!
+        </div>
+
+        <!-- Tabuleiro (Grid) -->
+        <div class="board-container" id="board-container">
+            <div class="game-board" id="game-board">
+                <!-- Cartas geradas via JS -->
+            </div>
+        </div>
+
+        <!-- Controles Inferiores -->
+        <div class="bottom-controls">
+            <button onclick="GameApp.startGame()" class="secondary" aria-label="Começar novo jogo">Novo Jogo</button>
+            <button onclick="GameApp.restartGame()" class="secondary" aria-label="Reiniciar partida atual">Reiniciar</button>
+            <button onclick="GameApp.toggleSound()" class="secondary" id="btn-sound" aria-label="Ligar ou desligar som">Som: ON 🔊</button>
+            <button onclick="GameApp.backToMenu()" class="secondary" aria-label="Voltar ao menu principal">Voltar ao Menu</button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * =========================================
+         * JAVASCRIPT - LÓGICA DO JOGO
+         * =========================================
+         */
+
+        const GameApp = (function() {
+            
+            // --- BANCO DE DADOS DE TEMAS (50 TEMAS) ---
+            const THEMES = {
+                "O Corpo Humano": ["👀", "👂", "👃", "👄", "🦷", "🖐️", "👣", "🧠", "🫀", "🦴", "💪", "🦵", "💇", "💅", "👁️"],
+                "Cores": ["🔴", "🟠", "🟡", "🟢", "🔵", "🟣", "⚫", "⚪", "🟤", "🟥", "🟧", "🟨", "🟩", "🟦", "🟪"],
+                "Países": ["🇧🇷", "🇵🇹", "🇺🇸", "🇮🇹", "🇫🇷", "🇯🇵", "🇩🇪", "🇪🇸", "🇨🇦", "🇦🇷", "🇨🇳", "🇬🇧", "🇮🇳", "🇲🇽", "🇿🇦"],
+                "Comidas": ["🍔", "🍕", "🌭", "🥪", "🌮", "🍖", "🍗", "🥣", "🥗", "🍝", "🍞", "🍟", "🥘", "🍣", "🍱"],
+                "Frutas": ["🍎", "🍌", "🍇", "🍓", "🍉", "🍒", "🍍", "🥭", "🥑", "🥝", "🍑", "🍈", "🍊", "🍋", "🍐"],
+                "Animais": ["🐶", "🐱", "🐭", "🐹", "🐰", "🦊", "🐻", "🐼", "🐨", "🐯", "🦁", "🐮", "🐷", "🐸", "🐵"],
+                "Natureza": ["🌲", "🌳", "🌴", "🌵", "🌿", "🍀", "🍁", "🍂", "🍃", "🍄", "🌹", "🌻", "🌼", "🌷", "🌱"],
+                "Profissões": ["👮", "👩‍🚒", "👷", "👩‍⚕️", "👩‍🍳", "👩‍🎓", "👩‍🎤", "👩‍🎨", "👩‍✈️", "👩‍🚀", "🕵️", "👩‍🏫", "👩‍🔧", "👩‍🔬", "👩‍⚖️"],
+                "Sentimentos": ["😀", "😂", "🥰", "😎", "🤔", "😴", "😭", "😡", "😱", "🤩", "🥳", "😷", "🤒", "🤕", "😇"],
+                "Objetos da Casa": ["🪑", "🛋️", "🛏️", "🚪", "🛁", "🚽", "🚿", "🪞", "🧹", "🧺", "🧼", "🧽", "🧴", "🗝️", "📦"],
+                "Transporte": ["🚗", "🚕", "🚙", "🚌", "🚎", "🏎️", "🚓", "🚑", "🚒", "🚐", "🚚", "🚛", "🚜", "🚲", "🛵"],
+                "Cidade": ["🏢", "🏠", "🏡", "🏥", "🏦", "🏨", "🏩", "🏪", "🏫", "🏬", "🏭", "🏯", "🏰", "💒", "🗼"],
+                "Campo": ["🚜", "🌾", "🌽", "🌻", "🐄", "🐖", "🐑", "🐎", "🐔", "🛖", "🏞️", "🌅", "🦗", "🐝", "🐞"],
+                "Praia": ["🏖️", "⛱️", "🌊", "☀️", "👙", "🩳", "🕶️", "🧴", "🐚", "🦀", "🐡", "🌴", "🍹", "🏄", "🏊"],
+                "Músicas": ["🎵", "🎶", "🎼", "🎹", "🥁", "🎷", "🎺", "🎸", "🪕", "🎻", "🎤", "🎧", "📻", "🎹", "🔊"],
+                "Cinema": ["🎬", "🎥", "🎦", "🍿", "🎟️", "🎭", "📺", "📼", "📀", "👓", "🧢", "🧟", "🧛", "🧞", "🧚"],
+                "Esportes": ["⚽", "🏀", "🏈", "⚾", "🥎", "🎾", "🏐", "🏉", "🎱", "🏓", "🏸", "🥊", "🥋", "🥅", "⛳"],
+                "Tecnologia": ["💻", "🖥️", "🖨️", "🖱️", "⌨️", "📱", "📲", "🔋", "🔌", "📷", "📸", "📹", "📼", "💿", "💾"],
+                "Emoções Positivas": ["😍", "🥰", "😘", "😗", "😙", "😚", "🤗", "🤩", "🥳", "😌", "😉", "😊", "😋", "😎", "😸"],
+                "Flores": ["🌹", "🌺", "🌻", "🌼", "🌷", "⚘", "🥀", "💐", "🌸", "💮", "🏵️", "🍄", "🍃", "🌿", "🍀"],
+                "Planetas": ["🌍", "🌎", "🌏", "🌑", "🌒", "🌓", "🌔", "🌕", "🌖", "🌗", "🌘", "🌙", "🌚", "🌛", "🌜"],
+                "Partes do Corpo": ["🦵", "🦶", "👂", "👃", "🤏", "👈", "👉", "👆", "👇", "☝️", "👍", "👎", "✊", "👊", "🤛"],
+                "Bebidas": ["🍼", "🥛", "☕", "🫖", "🍵", "🍶", "🍾", "🍷", "🍸", "🍹", "🍺", "🍻", "🥂", "🥃", "🥤"],
+                "Sobremesas": ["🍦", "🍧", "🍨", "🍩", "🍪", "🎂", "🍰", "🧁", "🥧", "🍫", "🍬", "🍭", "🍮", "🍯", "🥐"],
+                "Festas": ["🎈", "🎉", "🎊", "🧧", "🎀", "🎁", "🕯️", "🎇", "🎆", "🧨", "🎄", "🎃", "🎗️", "🎟️", "🎫"],
+                "Família": ["👨‍👩‍👦", "👨‍👩‍👧", "👨‍👩‍👧‍👦", "👨‍👩‍👦‍👦", "👨‍👩‍👧‍👧", "👨‍👨‍👦", "👨‍👨‍👧", "👩‍👩‍👦", "👩‍👩‍👧", "👶", "👵", "👴", "👨", "👩", "🤰"],
+                "Instrumentos Musicais": ["🎷", "🎸", "🎹", "🎺", "🎻", "🥁", "🪕", "🎤", "🪘", "🎼", "🎶", "🎵", "📻", "🎧", "🔊"],
+                "Estações do Ano": ["❄️", "⛄", "🌬️", "🌸", "🌱", "☀️", "🏖️", "🍂", "🍁", "🌫️", "🌧️", "⛈️", "🌩️", "🌨️", "🌥️"],
+                "Dias da Semana": ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "📅", "📆", "🗓️", "🌞", "🌙", "⭐", "🕰️", "⏰"],
+                "Meses do Ano": ["🎆", "🎭", "🐰", "🍫", "💐", "🌽", "🧣", "🪁", "🌳", "🎃", "💀", "🎅", "📅", "📆", "🗓️"],
+                "Qualidades Humanas": ["❤️", "🧡", "💛", "💚", "💙", "💜", "🤎", "🖤", "🤍", "💯", "💢", "💥", "💫", "💦", "💨"],
+                "Sabores": ["😋", "😛", "😝", "😜", "🤪", "🍋", "🌶️", "🍬", "🍫", "🧂", "🍟", "🍿", "🧁", "🍰", "🍦"],
+                "Saúde e Bem-estar": ["🧘", "🧖", "💅", "💆", "💇", "🏋️", "🤸", "⛹️", "🤺", "🤾", "🏌️", "🏇", "🧘‍♀️", "🛌", "🛀"],
+                "Viagens": ["✈️", "🛳️", "🚂", "🚆", "🚇", "🚊", "🚉", "🚁", "🚡", "🚠", "🚟", "🛂", "🛃", "🛄", "🛅"],
+                "Lugares do Brasil": ["🇧🇷", "🏖️", "🏞️", "🏙️", "🐆", "🦜", "🐊", "🌴", "🥥", "⚽", "☕", "🌽", "⛪", "🎭", "🥁"],
+                "Animais do Campo": ["🐄", "🐂", "🐃", "🐎", "🐖", "🐏", "🐑", "🐐", "🐓", "🐔", "🐤", "🐣", "🐥", "🦃", "🦆"],
+                "Animais do Mar": ["🐙", "🦑", "🦐", "🦞", "🦀", "🐡", "🐠", "🐟", "🐬", "🐳", "🐋", "🦈", "🦭", "🐚", "🐌"],
+                "Instrumentos de Trabalho": ["🔨", "🪓", "⛏️", "⚒️", "🛠️", "🗡️", "⚔️", "🔫", "🏹", "🛡️", "🔧", "🪛", "🧱", "⚙️", "🗜️"],
+                "Hobbies": ["🎨", "🧶", "🧵", "🕹️", "🎰", "🧩", "🧸", "♠️", "♥️", "♦️", "♣️", "♟️", "🃏", "🀄", "🎴"],
+                "Jogos": ["🎲", "🎳", "🎮", "🎰", "🎱", "🎯", "🏸", "🏏", "🏑", "🏒", "🥍", "🏓", "🥅", "⛳", "🏹"],
+                "Palavras de Alegria": ["✨", "🌟", "💫", "⭐", "☀️", "🌈", "🌻", "🌼", "🦋", "🦄", "🍀", "🕊️", "🎈", "🎁", "🎉"],
+                "Sabedoria Popular": ["🦉", "📜", "📚", "🕯️", "🧠", "💡", "🔑", "🛡️", "⚖️", "🔭", "🔬", "📡", "🧭", "🗺️", "🗿"],
+                "Culinária Brasileira": ["🥩", "🍚", "🍞", "🧀", "🥥", "🌽", "🥬", "🥘", "🍲", "🥣", "🥗", "🥓", "🥚", "🥜", "🥔"],
+                "Culinária Mundial": ["🍣", "🍝", "🍕", "🍔", "🌭", "🥐", "🥨", "🥞", "🧇", "🧀", "🌮", "🌯", "🥙", "🥚", "🥘"],
+                "Remédios Naturais": ["🌿", "🍃", "🍵", "🍯", "🍋", "🍊", "🧄", "🧅", "🧂", "🥕", "🥦", "🥬", "🥒", "🌶️", "💧"],
+                "Elementos da Natureza": ["🔥", "💧", "🌬️", "🌍", "⚡", "❄️", "☁️", "☀️", "🌙", "⭐", "🌋", "🌊", "🌪️", "🌈", "☄️"],
+                "Virtudes": ["🤝", "🤲", "👐", "🙌", "👏", "👍", "🤜", "🤛", "✊", "👊", "🤟", "🤘", "👌", "🤏", "✌️"],
+                "Astronomia Básica": ["🔭", "🌌", "🌍", "🌑", "☀️", "☄️", "🚀", "🛰️", "🛸", "👽", "👾", "🤖", "🌠", "🎆", "🎇"],
+                "Palavras de Carinho": ["💌", "💝", "💖", "💗", "💓", "💞", "💕", "💟", "❣️", "💔", "❤️", "🧡", "💛", "💚", "💙"]
+            };
+
+            const QUOTES = [
+                "Cada par encontrado fortalece sua memória.",
+                "Sua atenção está ficando cada vez melhor.",
+                "Jogar com calma é o segredo do sucesso.",
+                "Excelente exercício para o cérebro!",
+                "Você está indo muito bem, continue assim.",
+                "Respire fundo e divirta-se.",
+                "A prática leva à perfeição.",
+                "Memória afiada, vida saudável.",
+                "Um passo de cada vez.",
+                "Parabéns pelo esforço mental!"
+            ];
+
+            // --- ESTADO INTERNO ---
+            let state = {
+                playerName: '',
+                coins: 0,
+                theme: 'Frutas',
+                level: 'iniciante',
+                cards: [],
+                flippedCards: [],
+                attempts: 0,
+                matches: 0,
+                totalPairs: 0,
+                locked: false,
+                soundOn: true
+            };
+
+            // --- ÁUDIO SINTÉTICO ---
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            
+            function playTone(freq, type, duration, vol=0.1) {
+                if(!state.soundOn) return;
+                if(audioCtx.state === 'suspended') audioCtx.resume();
+                
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            }
+
+            function playSound(action) {
+                switch(action) {
+                    case 'flip': playTone(400, 'sine', 0.1); break;
+                    case 'match': 
+                        setTimeout(() => playTone(600, 'sine', 0.1), 0);
+                        setTimeout(() => playTone(800, 'sine', 0.2), 100);
+                        break;
+                    case 'miss': playTone(150, 'triangle', 0.3); break;
+                    case 'win':
+                        [440, 554, 659, 880].forEach((f, i) => setTimeout(() => playTone(f, 'sine', 0.4), i*150));
+                        break;
+                }
+            }
+
+            // --- FUNÇÕES VISUAIS E LÓGICA ---
+            
+            function init() {
+                loadData();
+                renderThemeOptions();
+                
+                // Se já tem nome, preenche
+                if(state.playerName) document.getElementById('input-name').value = state.playerName;
+                
+                // Listener para redimensionar sem scroll
+                window.addEventListener('resize', () => {
+                    if(document.getElementById('game-screen').classList.contains('active')) {
+                        renderGrid();
+                    }
+                });
+            }
+
+            function loadData() {
+                const data = localStorage.getItem('ScholaMemoria');
+                if(data) {
+                    const parsed = JSON.parse(data);
+                    state.playerName = parsed.name || '';
+                    state.coins = parsed.coins || 0;
+                }
+            }
+
+            function saveData() {
+                localStorage.setItem('ScholaMemoria', JSON.stringify({
+                    name: state.playerName,
+                    coins: state.coins
+                }));
+            }
+
+            function renderThemeOptions() {
+                const sel = document.getElementById('select-theme');
+                Object.keys(THEMES).sort().forEach(t => {
+                    const opt = document.createElement('option');
+                    opt.value = t;
+                    opt.textContent = t;
+                    if(t === 'Frutas') opt.selected = true;
+                    sel.appendChild(opt);
+                });
+            }
+
+            function showToast(msg) {
+                const t = document.getElementById('toast');
+                t.textContent = msg;
+                t.style.display = 'block';
+                setTimeout(() => t.style.display = 'none', 2000);
+            }
+
+            // --- NAVEGAÇÃO ---
+            function switchScreen(id) {
+                document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+                document.getElementById(id).classList.add('active');
+            }
+
+            function goToSelection() {
+                const name = document.getElementById('input-name').value.trim();
+                if(!name) { showToast('Por favor, digite seu nome!'); return; }
+                state.playerName = name;
+                saveData();
+                document.getElementById('txt-greeting').textContent = `Olá, ${name}!`;
+                switchScreen('screen-selection');
+            }
+
+            function startGame() {
+                // Pega configs
+                state.level = document.getElementById('select-level').value;
+                state.theme = document.getElementById('select-theme').value;
+                
+                // Configura Dificuldade
+                let pairs = 6;
+                if(state.level === 'medio') pairs = 10;
+                if(state.level === 'avancado') pairs = 15;
+                state.totalPairs = pairs;
+                
+                // Reseta estado da partida
+                state.matches = 0;
+                state.attempts = 0;
+                state.flippedCards = [];
+                state.locked = false;
+                
+                // Atualiza UI
+                document.getElementById('display-name').textContent = `Jogador: ${state.playerName}`;
+                document.getElementById('display-theme').textContent = `Tema: ${state.theme}`;
+                document.getElementById('display-coins').textContent = state.coins;
+                document.getElementById('display-attempts').textContent = 0;
+                document.getElementById('txt-motivational').textContent = QUOTES[Math.floor(Math.random()*QUOTES.length)];
+
+                // Gera Cartas
+                const icons = THEMES[state.theme].slice(0, pairs);
+                let deck = [...icons, ...icons];
+                deck.sort(() => Math.random() - 0.5); // Embaralhar simples
+                
+                state.cards = deck.map((icon, i) => ({
+                    id: i, icon: icon, flipped: false, matched: false
+                }));
+
+                switchScreen('game-screen');
+                // Pequeno delay para garantir renderização do container
+                setTimeout(renderGrid, 50);
+            }
+
+            function restartGame() {
+                startGame();
+            }
+
+            function backToMenu() {
+                switchScreen('screen-selection');
+            }
+
+            // --- RENDERIZAÇÃO INTELIGENTE DO GRID (SEM SCROLL) ---
+            function renderGrid() {
+                const board = document.getElementById('game-board');
+                const container = document.getElementById('board-container');
+                board.innerHTML = '';
+
+                // Espaço disponível
+                const w = container.clientWidth - 10; // margem segurança
+                const h = container.clientHeight - 10;
+
+                // Definir colunas/linhas baseado na quantidade e aspecto da tela
+                let cols = 3, rows = 4; // Iniciante Portrait padrão
+                const isLandscape = w > h;
+                const count = state.cards.length;
+
+                if (count === 12) { // Iniciante
+                    if (isLandscape) { cols = 4; rows = 3; } 
+                    else { cols = 3; rows = 4; }
+                } else if (count === 20) { // Médio
+                    if (isLandscape) { cols = 5; rows = 4; }
+                    else { cols = 4; rows = 5; }
+                } else if (count === 30) { // Avançado
+                    if (isLandscape) { cols = 6; rows = 5; }
+                    else { cols = 5; rows = 6; }
+                }
+
+                // Calcular tamanho da carta para caber EXATAMENTE
+                const gap = 10;
+                const availW = w - (cols - 1) * gap;
+                const availH = h - (rows - 1) * gap;
+                const size = Math.floor(Math.min(availW / cols, availH / rows));
+
+                // Aplica Grid
+                board.style.gridTemplateColumns = `repeat(${cols}, ${size}px)`;
+                board.style.gridTemplateRows = `repeat(${rows}, ${size}px)`;
+                board.style.gap = `${gap}px`;
+
+                // Renderiza HTML das cartas
+                state.cards.forEach(card => {
+                    const el = document.createElement('div');
+                    el.className = 'card';
+                    el.style.width = `${size}px`;
+                    el.style.height = `${size}px`;
+                    el.dataset.id = card.id;
+                    
+                    if(card.flipped || card.matched) el.classList.add('flipped');
+                    if(card.matched) el.classList.add('matched');
+
+                    // Tamanho da fonte dinâmico (70% da carta)
+                    const fontSize = Math.floor(size * 0.7);
+
+                    el.innerHTML = `
+                        <div class="card-inner">
+                            <div class="card-front" style="font-size:${fontSize}px">${card.icon}</div>
+                            <div class="card-back"></div>
+                        </div>
+                    `;
+                    
+                    el.onclick = () => handleCardClick(card.id);
+                    board.appendChild(el);
+                });
+            }
+
+            // --- LÓGICA DE JOGO ---
+            function handleCardClick(id) {
+                if(state.locked) return;
+                const card = state.cards[id];
+                
+                // Ignora se já virada ou encontrada
+                if(card.flipped || card.matched) return;
+
+                // Vira a carta
+                card.flipped = true;
+                playSound('flip');
+                state.flippedCards.push(card);
+                updateCardVisual(id);
+
+                // Se virou 2, verifica
+                if(state.flippedCards.length === 2) {
+                    state.locked = true;
+                    state.attempts++;
+                    document.getElementById('display-attempts').textContent = state.attempts;
+                    checkMatch();
+                }
+            }
+
+            function updateCardVisual(id) {
+                const el = document.querySelector(`.card[data-id="${id}"]`);
+                const card = state.cards[id];
+                
+                if(card.flipped) el.classList.add('flipped');
+                else el.classList.remove('flipped');
+                
+                if(card.matched) el.classList.add('matched');
+            }
+
+            function checkMatch() {
+                const [c1, c2] = state.flippedCards;
+                
+                if(c1.icon === c2.icon) {
+                    // PAR ENCONTRADO
+                    c1.matched = true;
+                    c2.matched = true;
+                    state.matches++;
+                    
+                    setTimeout(() => {
+                        playSound('match');
+                        updateCardVisual(c1.id);
+                        updateCardVisual(c2.id);
+                        addCoins(1);
+                        showToast("Muito bem! Par encontrado.");
+                        
+                        state.flippedCards = [];
+                        state.locked = false;
+
+                        if(state.matches === state.totalPairs) gameOver();
+                    }, 400);
+
+                } else {
+                    // NÃO É PAR
+                    setTimeout(() => {
+                        playSound('miss');
+                        c1.flipped = false;
+                        c2.flipped = false;
+                        updateCardVisual(c1.id);
+                        updateCardVisual(c2.id);
+                        state.flippedCards = [];
+                        state.locked = false;
+                    }, 1200); // Tempo para o idoso ver
+                }
+            }
+
+            function addCoins(qtd) {
+                state.coins += qtd;
+                saveData();
+                const el = document.getElementById('display-coins');
+                el.textContent = state.coins;
+                // Animação simples
+                el.style.transform = "scale(1.5)";
+                setTimeout(() => el.style.transform = "scale(1)", 200);
+            }
+
+            function gameOver() {
+                playSound('win');
+                addCoins(5); // Bônus
+                showToast(`Parabéns, ${state.playerName}!`);
+                setTimeout(() => {
+                    alert(`Fim de Jogo!\n\nVocê completou o nível ${state.level}.\nTentativas: ${state.attempts}\nMoedas ganhas: +5`);
+                }, 1500);
+            }
+
+            function toggleSound() {
+                state.soundOn = !state.soundOn;
+                document.getElementById('btn-sound').textContent = state.soundOn ? "Som: ON 🔊" : "Som: OFF 🔇";
+            }
+
+            // Expor funções públicas
+            return {
+                init, goToSelection, startGame, restartGame, backToMenu, toggleSound
+            };
+
+        })();
+
+        // Inicializa ao carregar
+        window.onload = GameApp.init;
+
+    </script>
+</body>
+</html>
